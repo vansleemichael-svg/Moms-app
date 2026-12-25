@@ -12,7 +12,7 @@ Plain HTML, CSS and JavaScript, with no build step. Until `public/config.js` is 
 4. **Login.** Under Authentication, turn off new sign-ups, then add the user by hand with "Auto Confirm User" checked. The person using the app should type their own password.
 5. **App settings.** Put the project URL and publishable key in `public/config.js`. Never put a secret key there.
 6. **Hosting.** Import this repo into Netlify. `netlify.toml` already points it at the `public` folder.
-7. **Subdomain.** Add `bills.mikeswebservice.com` as a custom domain on the host, then add the DNS record it gives you.
+7. **Subdomain.** Add `momsbills.mikeswebservice.com` as a custom domain on the host, then add the DNS record it gives you.
 
 ## On the phone (Android)
 

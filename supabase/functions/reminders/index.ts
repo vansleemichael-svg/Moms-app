@@ -3,7 +3,7 @@ import { runReminders, sendToAll } from './core.js';
 import { generateVapidKeys, sendPush } from './webpush.js';
 
 // Push services use this to identify the sender.
-const CONTACT = 'https://bills.mikeswebservice.com';
+const CONTACT = 'https://momsbills.mikeswebservice.com';
 
 const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
 const admin = createClient(
