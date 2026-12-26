@@ -7,6 +7,8 @@ let store;
 let data = { bills: [], payments: [] };
 let push = 'off';
 let onHome = false;
+let showPaid = false;
+let undo = null;
 
 // Builds an element. Text always goes in as text, never as HTML.
 function el(tag, props = {}, ...children) {
@@ -61,22 +63,39 @@ function dueText(item) {
 function setPaid(item, paid) {
   return (event) => attempt(event.currentTarget, async () => {
     await store.setPaid(item.bill.id, item.month, item.amount, paid);
+    undo = paid ? item : null;
     await refresh();
   });
 }
 
-function row(item) {
-  const kind = item.bill.kind === 'streaming' ? 'Streaming' : 'Bill';
-  return el('li', { class: 'row' },
-    el('button', { class: 'open', type: 'button', 'aria-label': `Change ${item.bill.name}, ${money(item.amount)}, due ${formatDate(item.due, { month: 'long', day: 'numeric' })}`, onclick: () => billForm(item.bill) },
-      el('div', { class: 'day' }, String(Number(item.due.slice(8))), el('span', {}, formatDate(item.due, { weekday: 'short' }))),
-      el('div', { class: 'label' }, item.bill.name, el('span', {}, item.days < 0 && !item.paid ? dueText(item) : kind)),
-      el('div', { class: 'cost' }, money(item.amount))),
-    el('button', { class: 'check', type: 'button', 'aria-pressed': String(item.paid), 'aria-label': `${item.bill.name} is paid`, onclick: setPaid(item, !item.paid) }, el('i')));
+function undoBar() {
+  const { bill } = undo;
+  return el('div', { class: 'undo', role: 'status' },
+    el('span', {}, `${bill.name} is marked paid.`),
+    el('button', { type: 'button', 'aria-label': `Undo, ${bill.name} is not paid`, onclick: setPaid(undo, false) }, 'Undo'));
 }
 
-const section = (title, items, extra = '') => items.length > 0
-  && el('section', {}, el('h2', {}, title), el('ul', { class: `list ${extra}` }, items.map(row)));
+function row(item) {
+  const { bill } = item;
+  const date = formatDate(item.due, { weekday: 'short', month: 'short', day: 'numeric' });
+  return el('li', { class: 'row' },
+    el('div', { class: 'line' }, el('span', { class: 'label' }, bill.name), el('span', { class: 'cost' }, money(item.amount))),
+    el('div', { class: 'line' },
+      el('span', { class: 'date' }, item.days < 0 && !item.paid ? `Late, ${date}` : date),
+      el('button', { class: 'pill', type: 'button', 'aria-label': `Edit ${bill.name}`, onclick: () => billForm(bill) }, 'Edit'),
+      el('button', { class: `pill ${item.paid ? '' : 'strong'}`, type: 'button', 'aria-label': item.paid ? `${bill.name} is not paid` : `I paid ${bill.name}`, onclick: setPaid(item, !item.paid) }, item.paid ? 'Not paid' : 'I paid this')));
+}
+
+const section = (title, items) => items.length > 0
+  && el('section', {}, el('h2', {}, title), el('ul', { class: 'list' }, items.map(row)));
+
+function paidSection(items) {
+  if (!items.length) return false;
+  return el('section', {},
+    el('button', { class: 'btn quiet', type: 'button', 'aria-expanded': String(showPaid), onclick: () => { showPaid = !showPaid; home(); } },
+      showPaid ? 'Hide paid bills' : `Show paid bills (${items.length})`),
+    showPaid && el('ul', { class: 'list paid' }, items.map(row)));
+}
 
 function home() {
   onHome = true;
@@ -96,12 +115,14 @@ function home() {
       el('div', {}, el('h1', {}, monthName), el('p', { class: 'muted' }, `Today is ${formatDate(now, { weekday: 'long', month: 'short', day: 'numeric' })}`)),
       el('button', { class: 'btn', type: 'button', onclick: () => billForm() }, 'Add a bill')),
     isDemo && el('p', { class: 'muted small' }, 'Demo with sample bills. Changes disappear when you close it.'),
+    undo && undoBar(),
     next && el('section', { class: 'card next' },
       el('div', { class: 'split' }, el('span', {}, 'Due next'), el('span', {}, dueText(next))),
       el('div', { class: 'split' }, el('div', { class: 'name' }, next.bill.name), el('div', { class: 'amount' }, money(next.amount))),
       el('button', { class: 'btn dark', type: 'button', onclick: setPaid(next, true) }, 'I paid this')),
     !next && el('section', { class: 'card next' },
       el('div', { class: 'name' }, data.bills.length ? `Everything is paid for ${monthName}.` : 'Add your first bill to get started.')),
+    !isDemo && push === 'off' && remindersCard(),
     data.bills.length > 0 && el('section', { class: 'card' },
       el('div', { class: 'split' }, el('span', {}, 'Total for the month'), el('span', { class: 'total' }, money(total))),
       el('div', { class: 'bar', 'aria-hidden': 'true' }, el('div', { style: `width:${total ? Math.round((paidTotal / total) * 100) : 0}%` })),
@@ -110,8 +131,8 @@ function home() {
     section('Late from last month', rest.filter((i) => i.offset === -1)),
     section('Rest of the month', rest.filter((i) => i.offset === 0)),
     section('Early next month', rest.filter((i) => i.offset === 1)),
-    section('Already paid', items.filter((i) => i.paid), 'paid'),
-    !isDemo && remindersCard(),
+    paidSection(items.filter((i) => i.paid)),
+    !isDemo && push !== 'off' && remindersCard(),
     !isDemo && el('button', { class: 'btn plain', type: 'button', onclick: (e) => attempt(e.currentTarget, async () => {
       await turnOff(store);
       await store.signOut();
@@ -144,6 +165,7 @@ function remindersCard() {
 
 function billForm(bill) {
   onHome = false;
+  undo = null;
   const day = Number(today().slice(8));
   const alertBox = el('p', { class: 'alert', role: 'alert', hidden: true });
   const name = el('input', { type: 'text', maxLength: 60, required: true, autocomplete: 'off', value: bill?.name ?? '' });
@@ -200,9 +222,11 @@ function billForm(bill) {
 
 function loginForm() {
   onHome = false;
+  undo = null;
   const alertBox = el('p', { class: 'alert', role: 'alert', hidden: true });
   const email = el('input', { type: 'email', name: 'email', autocomplete: 'username', required: true });
   const password = el('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
+  const reveal = el('input', { type: 'checkbox', onchange: () => { password.type = reveal.checked ? 'text' : 'password'; } });
   const button = el('button', { class: 'btn', type: 'submit' }, 'Sign in');
   show(
     el('h1', {}, 'My Bills'),
@@ -218,7 +242,8 @@ function loginForm() {
         await start();
       }, alertBox);
     } },
-    el('label', {}, 'Email', email), el('label', {}, 'Password', password), alertBox, button),
+    el('label', {}, 'Email', email), el('label', {}, 'Password', password),
+    el('label', { class: 'tick' }, reveal, 'Show password'), alertBox, button),
     el('p', { class: 'muted small' }, 'Forgot your password? Ask the person who set up this app to reset it.'));
 }
 
