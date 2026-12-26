@@ -5,7 +5,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 500 1.0625rem/1.35 Figtree, system-ui, sans-serif; }
-main { max-width: 480px; margin: 0 auto; padding: 28px 20px 48px; display: flex; flex-direction: column; gap: 20px; }
+main { max-width: 480px; margin: 0 auto; padding: 28px 20px 112px; display: flex; flex-direction: column; gap: 20px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 2rem; font-weight: 800; line-height: 1.1; }
 h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 10px; }
